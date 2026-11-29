@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pöü
 
-## Getting Started
+Pöü is an executive operations app. One operator runs a separate workspace for each executive: mail, calendar, tasks, contacts, reports, and an assistant.
 
-First, run the development server:
+Each workspace keeps its own Google account. Connecting a second Gmail does not reuse the first inbox.
+
+## What you can do
+
+| Area | What it does |
+| --- | --- |
+| Workspaces | Create, edit, delete, and switch executives. Mail does not leak between them. |
+| Mail | Connect Gmail, read threads, search, draft, and send. |
+| Calendar | Load Google Calendar and write new or edited events back. |
+| Tasks | Board with steps, repeat, assignee, and approval for suggestions. |
+| Contacts | People saved for the active workspace. |
+| Reports | Counts from the workspace you are in. |
+| Pöü assistant | Reads that workspace. Calendar changes and contact deletes wait for Approve. |
+| Settings | Operator name and photo, workspace list, theme, Google connection. |
+
+## Run it on your computer
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev -- -p 3001
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3001](http://localhost:3001).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Copy `.env.example` to `.env.local` and fill the values on your machine. Never commit `.env.local`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Google sign-in
 
-## Learn More
+One Google Cloud project serves every inbox. You do not create a new Cloud project for each email.
 
-To learn more about Next.js, take a look at the following resources:
+1. Enable the Gmail API and the Google Calendar API.
+2. Create one OAuth client (Web application).
+3. While the app is in Testing, add each Gmail address under Audience → Test users. Otherwise Google blocks that address.
+4. In Pöü, switch to the workspace, then Settings → Integrations → Connect Google, and sign in as that address.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Local redirect URI:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```text
+http://localhost:3001/api/integrations/google/callback
+```
 
-## Deploy on Vercel
+## Deploy on Netlify
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+This repo is the app folder. `netlify.toml` builds it with the Next.js plugin.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. In Netlify, import this GitHub repository.
+2. Build command: `npm run build`. Node 22. The Next.js plugin is already in `netlify.toml`.
+3. Add the same variable names as `.env.example`. Paste the secret values only in the Netlify UI.
+4. Set `GOOGLE_REDIRECT_URI` to the live callback, not localhost:
+
+```text
+https://YOUR-SITE.netlify.app/api/integrations/google/callback
+```
+
+5. In Google Cloud, add that same https address as a second Authorized redirect URI. Keep the localhost URI so your computer still works.
+
+After the first deploy, reconnect Google once so Gmail and Calendar permission are saved for the live site.
+
+## Environment names
+
+Set these in `.env.local` or in Netlify. The file in git only lists the names.
+
+| Name | Who can see it |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Browser |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server only |
+| `SUPABASE_PROJECT_REF` | Server only, for the migration script |
+| `SUPABASE_ACCESS_TOKEN` | Server only, for the migration script |
+| `GOOGLE_CLIENT_ID` | Server |
+| `GOOGLE_CLIENT_SECRET` | Server only |
+| `GOOGLE_REDIRECT_URI` | Server |
+| `GROQ_API_KEY` | Server only |
+| `GROQ_MODEL` | Server only, optional |
+| `GROQ_VISION_MODEL` | Server only, optional |
+
+Apply `supabase/migrations` in order before mail and records will save.
+
+## Scripts
+
+```bash
+npm run dev -- -p 3001
+npm run build
+npm run lint
+```
