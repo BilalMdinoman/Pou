@@ -203,6 +203,7 @@ export function MailView() {
               displayName: string;
               emailAddress: string;
               accountId?: string;
+              avatarUrl?: string;
               syncStatus: string;
             };
           }) => {
@@ -215,6 +216,7 @@ export function MailView() {
                 id: acct.accountId,
                 displayName: acct.displayName,
                 emailAddress: acct.emailAddress,
+                avatarUrl: acct.avatarUrl,
                 syncStatus:
                   acct.syncStatus === "idle" ? "idle" : "attention_required",
               });

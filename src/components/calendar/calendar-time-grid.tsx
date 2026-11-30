@@ -2,6 +2,7 @@
 
 import { MailAvatar } from "@/components/mail/mail-avatar";
 import { cn } from "@/lib/cn";
+import { MeetingBadge } from "@/components/calendar/meeting-badge";
 import {
   GRID_HOUR_END,
   GRID_HOUR_START,
@@ -10,6 +11,7 @@ import {
   categoryStyle,
   dateKey,
   formatTimeRange,
+  meetingProvider,
 } from "@/lib/calendar-utils";
 import type { CalendarEvent } from "@/lib/types/records";
 
@@ -79,7 +81,12 @@ export function CalendarTimeGrid({
                   className="border-b border-border/60 pr-2 text-right text-[10px] text-muted"
                   style={{ height: GRID_ROW_PX }}
                 >
-                  <span className="-mt-2 block">
+                  <span
+                    className={cn(
+                      "block leading-none",
+                      hour === GRID_HOUR_START ? "pt-1" : "-mt-2",
+                    )}
+                  >
                     {new Intl.DateTimeFormat("en-US", { hour: "numeric" }).format(
                       new Date(0, 0, 0, hour),
                     )}
@@ -147,6 +154,7 @@ function EventBlock({
   );
   const cat = categoryForEvent(event);
   const style = categoryStyle(cat);
+  const provider = meetingProvider(event);
   return (
     <button
       type="button"
@@ -157,9 +165,12 @@ function EventBlock({
       )}
       style={{ top: Math.max(0, top), height, minHeight: 44 }}
     >
-      <p className="text-[10px] font-medium opacity-80">
-        {formatTimeRange(event.startAt, event.endAt, false)}
-      </p>
+      <div className="flex min-w-0 items-start justify-between gap-1">
+        <p className="min-w-0 truncate text-[10px] font-medium opacity-80">
+          {formatTimeRange(event.startAt, event.endAt, false)}
+        </p>
+        {provider ? <MeetingBadge provider={provider} /> : null}
+      </div>
       <p className="line-clamp-2 text-[11px] font-semibold leading-tight">
         {event.title}
       </p>

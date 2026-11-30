@@ -2,8 +2,13 @@ import { createHash } from "crypto";
 import { brandLogoForSender } from "@/lib/sender-brand-icons";
 import { getGmailAccessTokenForWorkspace } from "@/lib/google/gmail-access";
 import { isGoogleOAuthConfigured } from "@/lib/google/config";
+import { fetchGoogleUserEmail } from "@/lib/google/oauth";
+import { resolveGmailWorkspaceId } from "@/lib/google/gmail-workspace";
 import { parseEmailAddress } from "@/lib/mail-address";
-import { isSupabaseServiceConfigured } from "@/lib/supabase/server";
+import {
+  createSupabaseServiceClient,
+  isSupabaseServiceConfigured,
+} from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
 type PersonPhoto = {
@@ -20,19 +25,36 @@ type PersonLike = {
 
 const DIRECTORY_TTL_MS = 5 * 60 * 1000;
 const LOOKUP_MISS_MS = 60_000;
+const DIRECTORY_CACHE_VERSION = "v2";
 const lookupMissUntil = new Map<string, number>();
 const directoryCache = new Map<
   string,
   { at: number; photos: Map<string, string>; forbidden: boolean }
 >();
 
+function isGenericProfilePicture(url: string) {
+  return /default-user|\/a\/default|\/images\/branding|googlelogo|cleardot|s2\/photos\/profile|AAAAAAAAAAI|-XdUIqdMkCWA/i.test(
+    url,
+  );
+}
+
+/** Gmail shows Google account photos even when People marks them default. */
 function photoUrl(person: PersonLike | undefined): string | undefined {
-  const photos = (person?.photos ?? []).filter((p) => p.url && !p.default);
-  const pick = photos.find((p) => p.metadata?.primary) ?? photos[0];
-  const raw = pick?.url?.trim();
-  if (!raw) return undefined;
-  const absolute = raw.startsWith("//") ? `https:${raw}` : raw;
-  return absolute.replace(/=s\d+(-c)?$/, "=s256$1");
+  const photos = [...(person?.photos ?? [])].filter((p) => p.url?.trim());
+  photos.sort((a, b) => {
+    if (Boolean(a.default) !== Boolean(b.default)) return a.default ? 1 : -1;
+    if (Boolean(a.metadata?.primary) !== Boolean(b.metadata?.primary)) {
+      return a.metadata?.primary ? -1 : 1;
+    }
+    return 0;
+  });
+  for (const pick of photos) {
+    const raw = pick.url!.trim();
+    const absolute = raw.startsWith("//") ? `https:${raw}` : raw;
+    const sized = absolute.replace(/=s\d+(-c)?$/, "=s256$1");
+    if (!isGenericProfilePicture(sized)) return sized;
+  }
+  return undefined;
 }
 
 function indexPerson(map: Map<string, string>, person: PersonLike | undefined) {
@@ -72,7 +94,7 @@ async function listPeople(
 }
 
 async function loadDirectory(workspaceId: string, accessToken: string) {
-  const hit = directoryCache.get(workspaceId);
+  const hit = directoryCache.get(`${DIRECTORY_CACHE_VERSION}:${workspaceId}`);
   if (hit && Date.now() - hit.at < DIRECTORY_TTL_MS) return hit;
 
   const photos = new Map<string, string>();
@@ -124,7 +146,9 @@ async function loadDirectory(workspaceId: string, accessToken: string) {
   }
 
   const entry = { at: Date.now(), photos, forbidden };
-  directoryCache.set(workspaceId, entry);
+  if (!forbidden) {
+    directoryCache.set(`${DIRECTORY_CACHE_VERSION}:${workspaceId}`, entry);
+  }
   return entry;
 }
 
@@ -154,6 +178,75 @@ async function lookupOne(accessToken: string, email: string): Promise<string | u
     if (full) return full;
   }
   return undefined;
+}
+
+/** People you have mailed. Gmail reads their profile photo from this list. */
+async function lookupOtherContact(
+  accessToken: string,
+  email: string,
+): Promise<string | undefined> {
+  const search = new URL("https://people.googleapis.com/v1/otherContacts:search");
+  search.searchParams.set("query", email);
+  search.searchParams.set("readMask", "emailAddresses,photos,names");
+  search.searchParams.set("pageSize", "10");
+  search.searchParams.append("sources", "READ_SOURCE_TYPE_CONTACT");
+  search.searchParams.append("sources", "READ_SOURCE_TYPE_PROFILE");
+  const res = await googleGet(accessToken, search.toString());
+  if (!res.ok) return undefined;
+  const data = (await res.json()) as { results?: { person?: PersonLike }[] };
+  for (const row of data.results ?? []) {
+    const person = row.person;
+    const addresses = (person?.emailAddresses ?? []).map((addr) =>
+      parseEmailAddress(addr.value ?? ""),
+    );
+    if (addresses.length > 0 && !addresses.includes(email)) continue;
+    const direct = photoUrl(person);
+    if (direct) return direct;
+  }
+  return undefined;
+}
+
+/** Google userinfo photos for connected mailboxes whose address was requested. */
+async function connectedAccountPictures(
+  workspaceId: string,
+  emails: string[],
+): Promise<Record<string, string>> {
+  const wanted = new Set(emails);
+  if (!wanted.size) return {};
+  let tokenWorkspace = workspaceId;
+  try {
+    tokenWorkspace = await resolveGmailWorkspaceId(workspaceId);
+  } catch {
+    return {};
+  }
+  const admin = createSupabaseServiceClient();
+  const { data: rows } = await admin
+    .from("email_accounts")
+    .select("id, email_address")
+    .eq("workspace_id", tokenWorkspace)
+    .eq("connection_status", "connected");
+  const matches = (rows ?? []).filter((account) =>
+    wanted.has(parseEmailAddress(account.email_address ?? "")),
+  );
+  const pictures: Record<string, string> = {};
+  await Promise.all(
+    matches.map(async (row) => {
+      try {
+        const { accessToken } = await getGmailAccessTokenForWorkspace(
+          workspaceId,
+          row.id,
+        );
+        const profile = await fetchGoogleUserEmail(accessToken);
+        const email = parseEmailAddress(profile.email ?? "");
+        const picture = profile.picture?.trim();
+        if (!wanted.has(email) || !picture || isGenericProfilePicture(picture)) return;
+        pictures[email] = picture;
+      } catch {
+        /* this mailbox has no usable profile photo */
+      }
+    }),
+  );
+  return pictures;
 }
 
 async function gravatarUrl(email: string): Promise<string | undefined> {
@@ -208,10 +301,12 @@ export async function POST(request: Request) {
 
   await Promise.all(
     missing.map(async (email) => {
-      const missKey = `${workspaceId}:${email}`;
+      const missKey = `${DIRECTORY_CACHE_VERSION}:${workspaceId}:${email}`;
       if ((lookupMissUntil.get(missKey) ?? 0) > Date.now()) return;
-      const person = await lookupOne(accessToken, email);
-      if (person) {
+      const person =
+        (await lookupOne(accessToken, email)) ??
+        (await lookupOtherContact(accessToken, email));
+      if (person && !isGenericProfilePicture(person)) {
         photos[email] = person;
         directory.photos.set(email, person);
         return;
@@ -226,9 +321,20 @@ export async function POST(request: Request) {
         photos[email] = brand;
         return;
       }
-      lookupMissUntil.set(missKey, Date.now() + LOOKUP_MISS_MS);
+      if (!directory.forbidden) {
+        lookupMissUntil.set(missKey, Date.now() + LOOKUP_MISS_MS);
+      }
     }),
   );
 
-  return NextResponse.json({ photos, needsReconnect: directory.forbidden });
+  const accountPhotos = await connectedAccountPictures(workspaceId, emails);
+  for (const [email, picture] of Object.entries(accountPhotos)) {
+    if (!photos[email]) photos[email] = picture;
+  }
+
+  return NextResponse.json({
+    photos,
+    accountPhotos,
+    needsReconnect: directory.forbidden,
+  });
 }

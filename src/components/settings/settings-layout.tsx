@@ -27,11 +27,11 @@ function SectionPanel({ id }: { id: SectionId }) {
           <header>
             <h2 className="text-lg font-semibold text-foreground">Account</h2>
             <p className="mt-1 text-sm text-muted">
-              Operator identity and sign-in.
+              Display name, photo, and password for this signed-in account.
             </p>
           </header>
           <div className="rounded-lg border border-border bg-background/50 p-5">
-            <h3 className="text-sm font-medium text-foreground">Sign-in</h3>
+            <h3 className="text-sm font-medium text-foreground">Password</h3>
             <div className="mt-3">
               <AccountAuthSettings />
             </div>

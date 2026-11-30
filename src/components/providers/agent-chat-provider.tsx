@@ -5,7 +5,11 @@ import {
   buildExecutiveBriefingPayload,
   EXECUTIVE_BRIEFING_PROMPT,
 } from "@/lib/agent-briefing";
-import { runAgentConversation, type AgentApprovalRequest } from "@/lib/agent-client";
+import {
+  AgentRequestError,
+  runAgentConversation,
+  type AgentApprovalRequest,
+} from "@/lib/agent-client";
 import { buildAgentContextFromStorage } from "@/lib/agent-context-from-storage";
 import { executeAgentTool, type AgentToolExecutor } from "@/lib/agent-tool-executor";
 import { loadEmailAccounts } from "@/lib/email-accounts-storage";
@@ -61,10 +65,13 @@ function localFallbackReply(
     eventsThisWeek: number;
   },
   error?: string,
+  rateLimited = false,
 ): string {
-  const prefix = error
-    ? `I couldn't reach the AI service (${error}). Here's what I know from your workspace:\n\n`
-    : "";
+  const prefix = rateLimited
+    ? `${error || "Pöü hit a usage limit. Try again in about a minute."}\n\nHere's the latest from this workspace:\n\n`
+    : error
+      ? `I couldn't reach the AI service (${error}). Here's what I know from your workspace:\n\n`
+      : "";
 
   if (attachments.length > 0) {
     const names = attachments.map((a) => a.name).join(", ");
@@ -329,13 +336,10 @@ export function AgentChatProvider({ children }: { children: React.ReactNode }) {
           assistantText = message;
         } catch (e) {
           if (abort.signal.aborted) return;
+          const rateLimited =
+            e instanceof AgentRequestError && e.code === "rate_limit";
           const err = e instanceof Error ? e.message : "Unknown error";
-          if (trimmed.toLowerCase().includes("briefing")) {
-            const brief = buildExecutiveBriefingPayload(activeWorkspace.id);
-            assistantText = sanitizeAgentReply(
-              `Today's brief: ${brief.unreadMailThreads} unread mail thread${brief.unreadMailThreads === 1 ? "" : "s"}. ${brief.openTaskCount} open task${brief.openTaskCount === 1 ? "" : "s"}, ${brief.tasksDueToday.length} due today, ${brief.overdueTasks.length} overdue. ${brief.upcomingMeetings.length} meeting${brief.upcomingMeetings.length === 1 ? "" : "s"} in the next 7 days.${brief.recentUnreadMail.length ? ` Latest unread: ${brief.recentUnreadMail.map((m) => `${m.from} — ${m.subject}`).join("; ")}.` : ""}`,
-            );
-          } else assistantText = sanitizeAgentReply(
+          const workspaceFallback = () =>
             localFallbackReply(
               trimmed,
               attachments,
@@ -348,8 +352,15 @@ export function AgentChatProvider({ children }: { children: React.ReactNode }) {
                 eventsThisWeek: eventsForWorkspace.length,
               },
               err,
-            ),
-          );
+              rateLimited,
+            );
+          if (trimmed.toLowerCase().includes("briefing")) {
+            const brief = buildExecutiveBriefingPayload(activeWorkspace.id);
+            const briefText = `Today's brief: ${brief.unreadMailThreads} unread mail thread${brief.unreadMailThreads === 1 ? "" : "s"}. ${brief.openTaskCount} open task${brief.openTaskCount === 1 ? "" : "s"}, ${brief.tasksDueToday.length} due today, ${brief.overdueTasks.length} overdue. ${brief.upcomingMeetings.length} meeting${brief.upcomingMeetings.length === 1 ? "" : "s"} in the next 7 days.${brief.recentUnreadMail.length ? ` Latest unread: ${brief.recentUnreadMail.map((m) => `${m.from} — ${m.subject}`).join("; ")}.` : ""}`;
+            assistantText = sanitizeAgentReply(
+              rateLimited ? `${err}\n\n${briefText}` : briefText,
+            );
+          } else assistantText = sanitizeAgentReply(workspaceFallback());
         }
 
         if (thinkingTimersRef.current?.threadId !== threadId) return;

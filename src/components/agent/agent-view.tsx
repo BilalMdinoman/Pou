@@ -54,8 +54,8 @@ export function AgentView() {
   }, [messages, thinkingLabel]);
 
   return (
-    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden lg:-m-6 lg:h-[calc(100dvh-3.5rem)]">
-      <div className="flex min-h-0 flex-1">
+    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] min-w-0 flex-col overflow-hidden overflow-x-hidden lg:-m-6 lg:h-[calc(100dvh-3.5rem)]">
+      <div className="flex min-h-0 min-w-0 flex-1">
         <AgentHistorySidebar className="hidden lg:flex" />
 
         {historyOpen ? (
@@ -84,7 +84,7 @@ export function AgentView() {
               >
                 <PanelLeft className="h-5 w-5" />
               </button>
-              <PouAvatar size="sm" />
+              <PouAvatar size="sm" variant="bot" />
               <div className="min-w-0">
                 <h2 className="truncate text-sm font-semibold text-foreground">Pöü</h2>
                 <p className="truncate text-[11px] text-muted">
@@ -96,7 +96,7 @@ export function AgentView() {
 
           <div
             ref={scrollRef}
-            className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6"
+            className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-6"
           >
             {messages.length === 0 && !thinkingLabel ? (
               <Welcome
@@ -105,7 +105,7 @@ export function AgentView() {
                 onPick={(p) => sendMessage(p, [])}
               />
             ) : (
-              <div className="mx-auto flex max-w-3xl flex-col gap-6">
+              <div className="mx-auto flex min-w-0 max-w-3xl flex-col gap-4 md:gap-6">
                 {messages.map((m) => (
                   <MessageRow key={m.id} message={m} />
                 ))}
@@ -161,7 +161,7 @@ function Welcome({
 }) {
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center py-6 text-center sm:py-12">
-      <PouAvatar size="lg" />
+      <PouAvatar size="lg" variant="bot" />
       <h3 className="mt-5 text-lg font-semibold text-foreground">
         How can I help with {executive}?
       </h3>
@@ -169,7 +169,7 @@ function Welcome({
         Ask about tasks, calendar, or contacts. Use + to attach files, photos, or
         voice — stored in this chat until AI is connected.
       </p>
-      <div className="mt-8 grid w-full gap-2 sm:grid-cols-2">
+      <div className="mt-8 grid w-full min-w-0 grid-cols-1 gap-2 md:grid-cols-2">
         {prompts.map((p) => (
           <button
             key={p}
@@ -195,27 +195,29 @@ function MessageRow({ message }: { message: AgentMessage }) {
   return (
     <div
       className={cn(
-        "flex gap-3",
+        "flex w-full min-w-0 gap-2 md:gap-3",
         isUser ? "flex-row-reverse justify-start" : "flex-row",
       )}
     >
-      {!isUser ? <PouAvatar size="sm" animated /> : <NavigationUserSpacer />}
+      {!isUser ? <PouAvatar size="sm" animated variant="bot" /> : <NavigationUserSpacer />}
       <div
         className={cn(
-          "min-w-0 max-w-[min(100%,36rem)]",
+          "min-w-0 max-w-[calc(100%-2.5rem)] md:max-w-[min(100%,36rem)]",
           isUser ? "text-right" : "text-left",
         )}
       >
         <div
           className={cn(
-            "inline-block max-w-full rounded-2xl px-4 py-3 text-left text-sm leading-relaxed",
+            "inline-block max-w-full overflow-hidden rounded-2xl px-3 py-2.5 text-left text-sm leading-relaxed md:px-4 md:py-3",
             isUser
               ? "rounded-br-md bg-accent text-white"
               : "rounded-bl-md border border-border bg-surface text-foreground",
           )}
         >
           {message.content ? (
-            <p className="whitespace-pre-wrap">{message.content}</p>
+            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+              {message.content}
+            </p>
           ) : null}
           {message.attachments?.length ? (
             <AgentAttachmentList

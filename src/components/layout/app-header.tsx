@@ -14,8 +14,8 @@ export function AppHeader({
   onOpenNav?: () => void;
 }) {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-4 lg:gap-4 lg:px-6">
-      <div className="flex min-w-0 items-center gap-2">
+    <header className="flex h-14 shrink-0 items-center justify-between gap-1.5 border-b border-border bg-surface px-2.5 md:gap-2 md:px-4 lg:gap-4 lg:px-6">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 md:gap-2">
         {onOpenNav ? (
           <button
             type="button"
@@ -29,11 +29,11 @@ export function AppHeader({
             <Menu className="h-5 w-5" />
           </button>
         ) : null}
-        <h1 className="truncate text-base font-semibold text-foreground lg:text-lg">
+        <h1 className="truncate text-sm font-semibold text-foreground md:text-base lg:text-lg">
           {title}
         </h1>
       </div>
-      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-1 md:gap-2">
         <HeaderSearch />
         <HeaderNotifications />
         <HeaderWorkspaceMenu />

@@ -4,8 +4,6 @@ import type { MailMessage } from "@/lib/mail-messages-storage";
 
 export type ReportRange = "7d" | "30d" | "90d";
 
-const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
-
 function startOfDay(d: Date) {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
@@ -59,41 +57,96 @@ export function completedTasks(tasks: Task[]) {
   return tasks.filter((t) => t.status === "completed");
 }
 
-/** Last 7 calendar days ending today, bucketed Mon–Sun labels for the current week grid. */
-export function taskVolumeByWeekday(tasks: Task[], ref = new Date()) {
-  const counts = [0, 0, 0, 0, 0, 0, 0];
-  const weekStart = startOfDay(ref);
-  const dow = weekStart.getDay();
-  const toMon = dow === 0 ? -6 : 1 - dow;
-  weekStart.setDate(weekStart.getDate() + toMon);
-  weekStart.setHours(0, 0, 0, 0);
+export type DayPoint = { label: string; day: string; value: number };
 
-  for (let i = 0; i < 7; i++) {
-    const dayStart = new Date(weekStart);
-    dayStart.setDate(weekStart.getDate() + i);
-    const dayEnd = new Date(dayStart);
-    dayEnd.setHours(23, 59, 59, 999);
-    counts[i] = tasks.filter((t) => inRange(t.createdAt, dayStart, dayEnd)).length;
-  }
-
-  return DAY_LABELS.map((label, i) => ({ label, value: counts[i] }));
+function localDayKey(date: Date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
-export function eventsByWeekday(events: CalendarEvent[], ref = new Date()) {
-  const counts = [0, 0, 0, 0, 0, 0, 0];
-  const weekStart = startOfDay(ref);
-  const dow = weekStart.getDay();
-  const toMon = dow === 0 ? -6 : 1 - dow;
-  weekStart.setDate(weekStart.getDate() + toMon);
+function sameInstant(a?: string, b?: string) {
+  if (!a || !b) return false;
+  const left = new Date(a).getTime();
+  const right = new Date(b).getTime();
+  return !Number.isNaN(left) && left === right;
+}
 
-  for (let i = 0; i < 7; i++) {
-    const dayStart = new Date(weekStart);
-    dayStart.setDate(weekStart.getDate() + i);
-    const key = dayStart.toISOString().slice(0, 10);
-    counts[i] = events.filter((e) => e.startAt.startsWith(key)).length;
+/** One point per local day in the selected range. Empty days stay at 0. */
+export function daySeries(
+  range: ReportRange,
+  valueFor: (dayStart: Date, dayEnd: Date) => number,
+  ref = new Date(),
+): DayPoint[] {
+  const days = rangeDays(range);
+  const full = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+  const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+  const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+  const step = days <= 7 ? 1 : days <= 30 ? 5 : 15;
+  const points: DayPoint[] = [];
+  for (let ago = days - 1; ago >= 0; ago--) {
+    const dayStart = startOfDay(ref);
+    dayStart.setDate(dayStart.getDate() - ago);
+    const dayEnd = new Date(dayStart);
+    dayEnd.setHours(23, 59, 59, 999);
+    const index = days - 1 - ago;
+    const showTick = index === 0 || index === days - 1 || (step > 1 && index % step === 0);
+    points.push({
+      label: days <= 7 ? weekday.format(dayStart) : showTick ? shortDate.format(dayStart) : "",
+      day: full.format(dayStart),
+      value: valueFor(dayStart, dayEnd),
+    });
   }
+  return points;
+}
 
-  return DAY_LABELS.map((label, i) => ({ label, value: counts[i] }));
+/** Tasks created or completed on each day of the selected range. */
+export function taskVolumeByWeekday(
+  tasks: Task[],
+  range: ReportRange = "7d",
+  ref = new Date(),
+) {
+  return daySeries(
+    range,
+    (dayStart, dayEnd) => {
+      let value = 0;
+      for (const task of tasks) {
+        if (task.status === "cancelled") continue;
+        if (inRange(task.createdAt, dayStart, dayEnd)) value += 1;
+        if (
+          task.completedAt &&
+          !sameInstant(task.completedAt, task.createdAt) &&
+          inRange(task.completedAt, dayStart, dayEnd)
+        ) {
+          value += 1;
+        }
+      }
+      return value;
+    },
+    ref,
+  );
+}
+
+/** Events whose local start falls on each day of the selected range. */
+export function eventsByWeekday(
+  events: CalendarEvent[],
+  range: ReportRange = "7d",
+  ref = new Date(),
+) {
+  return daySeries(
+    range,
+    (dayStart) =>
+      events.filter((event) => {
+        const start = new Date(event.startAt);
+        return !Number.isNaN(start.getTime()) && localDayKey(start) === localDayKey(dayStart);
+      }).length,
+    ref,
+  );
 }
 
 export function dailySparkline(
@@ -202,57 +255,56 @@ export function buildRecentActivity(input: {
 }): ActivityItem[] {
   const items: { iso: string; item: Omit<ActivityItem, "time"> }[] = [];
 
-  const latestMail = [...input.messages]
+  for (const message of [...input.messages]
     .filter((m) => m.folder === "inbox")
-    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))[0];
-  if (latestMail) {
+    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
+    .slice(0, 3)) {
     items.push({
-      iso: latestMail.receivedAt,
+      iso: message.receivedAt,
       item: {
-        id: `act-mail-${latestMail.id}`,
-        title: "New email received",
+        id: `act-mail-${message.id}`,
+        title: message.subject?.trim() || "Email received",
         kind: "mail",
       },
     });
   }
 
-  const completed = input.tasks
+  for (const task of input.tasks
     .filter((t) => t.status === "completed" && t.completedAt)
-    .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""))[0];
-  if (completed?.completedAt) {
+    .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""))
+    .slice(0, 3)) {
+    if (!task.completedAt) continue;
     items.push({
-      iso: completed.completedAt,
+      iso: task.completedAt,
       item: {
-        id: `act-task-${completed.id}`,
-        title: "Task completed",
+        id: `act-task-${task.id}`,
+        title: task.title,
         kind: "task",
       },
     });
   }
 
-  const latestEvent = [...input.events].sort((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
-  )[0];
-  if (latestEvent) {
+  for (const event of [...input.events]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 3)) {
     items.push({
-      iso: latestEvent.createdAt,
+      iso: event.createdAt,
       item: {
-        id: `act-ev-${latestEvent.id}`,
-        title: "New event added",
+        id: `act-ev-${event.id}`,
+        title: event.title,
         kind: "event",
       },
     });
   }
 
-  const latestContact = [...input.contacts].sort((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
-  )[0];
-  if (latestContact) {
+  for (const contact of [...input.contacts]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 3)) {
     items.push({
-      iso: latestContact.createdAt,
+      iso: contact.createdAt,
       item: {
-        id: `act-ct-${latestContact.id}`,
-        title: "New contact added",
+        id: `act-ct-${contact.id}`,
+        title: contact.fullName,
         kind: "contact",
       },
     });

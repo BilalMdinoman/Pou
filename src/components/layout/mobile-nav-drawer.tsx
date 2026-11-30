@@ -1,5 +1,6 @@
 "use client";
 
+import { PouMark } from "@/components/brand/pou-mark";
 import { NavLinks } from "@/components/layout/nav-links";
 import { cn } from "@/lib/cn";
 import { X } from "lucide-react";
@@ -39,9 +40,7 @@ export function MobileNavDrawer({
     >
       <div className="flex items-center justify-between gap-2 px-4 py-4">
         <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-sm font-bold text-white">
-            P
-          </div>
+          <PouMark />
           <div>
             <p className="text-base font-semibold tracking-tight">Pöü</p>
             <p className="text-xs text-muted">Executive workspace</p>

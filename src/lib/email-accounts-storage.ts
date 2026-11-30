@@ -3,6 +3,8 @@ export type EmailAccount = {
   workspaceId: string;
   displayName: string;
   emailAddress: string;
+  /** Google account profile photo, when the connect flow provided one. */
+  avatarUrl?: string;
   provider: "google";
   isPrimary: boolean;
   connectionStatus: "connected" | "disconnected" | "attention_required";

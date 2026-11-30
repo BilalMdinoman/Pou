@@ -1,0 +1,23 @@
+{
+  "name": "Pöü",
+  "short_name": "Pöü",
+  "description": "Executive workspace for mail, calendar, tasks, and the Pöü assistant.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#171421",
+  "theme_color": "#6842c2",
+  "icons": [
+    {
+      "src": "/pou-bot-icon.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/pou-bot-icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

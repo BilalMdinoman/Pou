@@ -75,7 +75,7 @@ export function TasksView() {
   }
 
   return (
-    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] min-h-[520px] flex-col overflow-hidden lg:-m-6">
+    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] min-h-[520px] min-w-0 flex-col overflow-hidden overflow-x-hidden lg:-m-6">
       <header className="shrink-0 border-b border-border bg-surface px-4 py-4 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -129,8 +129,8 @@ export function TasksView() {
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden bg-[var(--pou-bg)]/40 p-4 sm:p-5">
-        <div className="flex h-full min-w-[56rem] gap-4">
+      <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-[var(--pou-bg)]/40 p-4 sm:p-5 md:overflow-x-auto md:overflow-y-hidden">
+        <div className="flex min-w-0 flex-col gap-4 md:h-full md:min-w-[56rem] md:flex-row">
           {BOARD_COLUMNS.map((col) => {
             const tasks = boardTasks.filter(
               (t) => taskBoardColumn(t) === col.id,
@@ -214,7 +214,7 @@ function TaskColumn({
   onStart: (t: Task) => void;
 }) {
   return (
-    <section className="flex h-full w-full min-w-[13.5rem] max-w-[17rem] flex-1 flex-col rounded-2xl border border-border/80 bg-surface/90 shadow-sm">
+    <section className="flex w-full min-w-0 max-w-none flex-none flex-col rounded-2xl border border-border/80 bg-surface/90 shadow-sm md:h-full md:min-w-[13.5rem] md:max-w-[17rem] md:flex-1">
       <div className="flex items-center justify-between gap-2 border-b border-dashed border-border px-3 py-3">
         <span
           className={cn(
@@ -237,7 +237,7 @@ function TaskColumn({
         </div>
       </div>
 
-      <ul className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2.5">
+      <ul className="flex flex-col gap-2.5 p-2.5 md:min-h-0 md:flex-1 md:overflow-y-auto">
         {tasks.length === 0 ? (
           <li className="py-8 text-center text-[11px] text-muted">
             No tasks here
@@ -304,7 +304,7 @@ function TaskCard({
           <button
             type="button"
             onClick={onOpen}
-            className="min-w-0 flex-1 text-left text-sm font-semibold leading-snug text-foreground"
+            className="min-w-0 flex-1 break-words text-left text-sm font-semibold leading-snug text-foreground [overflow-wrap:anywhere]"
           >
             {task.title}
           </button>

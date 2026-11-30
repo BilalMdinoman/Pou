@@ -4,8 +4,11 @@ import { useWorkspace } from "@/components/providers/workspace-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { friendlyAuthError } from "@/lib/auth-errors";
 import { usableProfilePhoto } from "@/lib/mail-profile-photos";
 import { readProfilePhoto } from "@/lib/profile-photo-file";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useEffect, useState, type FormEvent } from "react";
 
 export function OperatorProfileSettings() {
@@ -14,20 +17,32 @@ export function OperatorProfileSettings() {
   const [email, setEmail] = useState(operator.email);
   const [saved, setSaved] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [broken, setBroken] = useState(false);
   const photo = usableProfilePhoto(operator.avatarUrl);
+  const portrait = !broken && photo ? photo : "/pou-bot-icon.jpg";
 
   useEffect(() => {
     setName(operator.name);
     setEmail(operator.email);
   }, [operator.name, operator.email]);
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    const nextName = name.trim();
     updateOperator({
-      name: name.trim(),
+      name: nextName,
       email: email.trim(),
       avatarUrl: operator.avatarUrl,
     });
+    if (isSupabaseConfigured()) {
+      const { error } = await createSupabaseBrowserClient().auth.updateUser({
+        data: { display_name: nextName },
+      });
+      if (error) {
+        setPhotoError(friendlyAuthError(error));
+        return;
+      }
+    }
     setSaved(true);
     window.setTimeout(() => setSaved(false), 2500);
   }
@@ -35,13 +50,14 @@ export function OperatorProfileSettings() {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <label className="flex w-fit cursor-pointer items-center gap-3">
-        <span className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-accent-soft text-lg font-semibold text-accent-deep">
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="" className="h-full w-full object-cover" />
-          ) : (
-            (name.match(/[A-Za-z0-9]/)?.[0] ?? "?").toUpperCase()
-          )}
+        <span className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-accent-soft">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={portrait}
+            alt=""
+            className="h-full w-full object-cover"
+            onError={() => setBroken(true)}
+          />
         </span>
         <span className="text-sm text-muted">Add profile photo</span>
         <input
@@ -53,6 +69,7 @@ export function OperatorProfileSettings() {
             e.target.value = "";
             if (!file) return;
             setPhotoError(null);
+            setBroken(false);
             void readProfilePhoto(file)
               .then((avatarUrl) => {
                 updateOperator({
@@ -80,7 +97,7 @@ export function OperatorProfileSettings() {
           id="operatorEmail"
           type="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          readOnly
           autoComplete="email"
         />
       </div>
@@ -88,7 +105,7 @@ export function OperatorProfileSettings() {
         <p className="text-sm text-[var(--pou-error)]">{photoError}</p>
       ) : null}
       <p className="text-xs text-muted">
-        Name, email, and photo are this signed-in account. The photo shows in the header circle.
+        Display name and photo belong to this signed-in account. With no photo, Pöü uses the bot mark.
       </p>
       <div className="flex items-center gap-3">
         <Button type="submit" size="sm">

@@ -56,7 +56,14 @@ function onLocalDay(iso: string, dayStart: Date) {
   return localDayKey(parsed) === localDayKey(dayStart);
 }
 
-/** Last 7 local days, ending today. Empty days stay at 0. */
+function sameInstant(a?: string, b?: string) {
+  if (!a || !b) return false;
+  const left = new Date(a).getTime();
+  const right = new Date(b).getTime();
+  return !Number.isNaN(left) && left === right;
+}
+
+/** Last 7 local days, ending today. Each day is a real count; empty days stay at 0. */
 export function workspaceActivityByWeekday(
   tasks: Task[],
   events: CalendarEvent[],
@@ -64,26 +71,50 @@ export function workspaceActivityByWeekday(
   contacts: Contact[],
   ref = new Date(),
 ) {
-  void messages;
-  const points: { label: string; value: number }[] = [];
+  const points: { label: string; day: string; value: number }[] = [];
+  const dayFormat = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
   for (let ago = 6; ago >= 0; ago--) {
     const dayStart = startOfDay(ref);
     dayStart.setDate(dayStart.getDate() - ago);
     const dayEnd = new Date(dayStart);
     dayEnd.setHours(23, 59, 59, 999);
-    const tasksCreated = tasks.filter((t) =>
-      inRange(t.createdAt, dayStart, dayEnd),
+    let value = 0;
+    for (const task of tasks) {
+      if (inRange(task.createdAt, dayStart, dayEnd)) value += 1;
+      if (
+        task.completedAt &&
+        !sameInstant(task.completedAt, task.createdAt) &&
+        inRange(task.completedAt, dayStart, dayEnd)
+      ) {
+        value += 1;
+      }
+      for (const entry of task.activity ?? []) {
+        if (!inRange(entry.at, dayStart, dayEnd)) continue;
+        if (sameInstant(entry.at, task.createdAt)) continue;
+        if (sameInstant(entry.at, task.completedAt)) continue;
+        value += 1;
+      }
+    }
+    value += events.filter((event) => onLocalDay(event.startAt, dayStart)).length;
+    value += contacts.filter((contact) =>
+      inRange(contact.createdAt, dayStart, dayEnd),
     ).length;
-    const tasksCompleted = tasks.filter(
-      (t) => t.completedAt && inRange(t.completedAt, dayStart, dayEnd),
-    ).length;
-    const eventN = events.filter((e) => onLocalDay(e.startAt, dayStart)).length;
-    const contactsAdded = contacts.filter((c) =>
-      inRange(c.createdAt, dayStart, dayEnd),
-    ).length;
+    const seenMail = new Set<string>();
+    for (const message of messages) {
+      if (!inRange(message.receivedAt, dayStart, dayEnd)) continue;
+      const key = message.gmailId || message.id;
+      if (seenMail.has(key)) continue;
+      seenMail.add(key);
+      value += 1;
+    }
     points.push({
       label: WEEKDAY[dayStart.getDay()]!,
-      value: tasksCreated + tasksCompleted + eventN + contactsAdded,
+      day: dayFormat.format(dayStart),
+      value,
     });
   }
   return points;

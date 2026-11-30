@@ -15,15 +15,15 @@ export function AppShell({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   return (
-    <div className="flex h-[100dvh] overflow-hidden bg-background">
+    <div className="flex h-[100dvh] min-w-0 overflow-hidden overflow-x-hidden bg-background">
       <Sidebar className="hidden lg:flex" />
       <MobileNavDrawer open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <AppHeader
           title={title}
           onOpenNav={() => setMobileNavOpen(true)}
         />
-        <main className="flex-1 overflow-x-hidden overflow-y-auto p-4 lg:p-6">
+        <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 lg:p-6">
           {children}
         </main>
       </div>

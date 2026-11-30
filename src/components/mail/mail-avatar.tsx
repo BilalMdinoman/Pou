@@ -42,6 +42,7 @@ export function MailAvatar({
   email,
   photoUrl,
   senderPhotoUrl,
+  fallbackPhotoUrl,
   className,
   size = "md",
   variant = "list",
@@ -50,6 +51,8 @@ export function MailAvatar({
   email?: string;
   photoUrl?: string;
   senderPhotoUrl?: string;
+  /** Used only after the contact's own photo and resolved sender photos. */
+  fallbackPhotoUrl?: string;
   className?: string;
   size?: "xs" | "sm" | "md" | "lg";
   variant?: "list" | "thread";
@@ -107,8 +110,9 @@ export function MailAvatar({
     push(cached, isContactPhotoUrl);
     push(photoUrl, isUsableAvatarUrl);
     push(senderPhotoUrl, isUsableAvatarUrl);
+    push(fallbackPhotoUrl, isContactPhotoUrl);
     return list;
-  }, [contactPhoto, remoteUrl, cached, photoUrl, senderPhotoUrl]);
+  }, [contactPhoto, remoteUrl, cached, photoUrl, senderPhotoUrl, fallbackPhotoUrl]);
 
   const src = failIndex < candidates.length ? candidates[failIndex] : undefined;
   const isLogo = Boolean(src && /s2\/favicons|logo|brand/i.test(src));

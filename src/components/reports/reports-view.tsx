@@ -62,7 +62,8 @@ export function ReportsView() {
     const active = tasksForWorkspace.filter((t) => t.status !== "cancelled");
     const total = active.length;
     const completed = completedTasks(active).length;
-    const open = openTasks(active).length;
+    const openList = openTasks(active);
+    const open = openList.length;
     const contacts = contactsForWorkspace.length;
 
     const createdInPeriod = filterTasksInPeriod(active, start, end).length;
@@ -94,13 +95,18 @@ export function ReportsView() {
       deltas: {
         total: pctChange(createdInPeriod, createdInPrev),
         completed: pctChange(completedInPeriod, completedInPrev),
-        open: pctChange(open, open + completedInPeriod),
+        open: pctChange(
+          openList.filter((t) => inRange(t.createdAt, start, end)).length,
+          openList.filter((t) => inRange(t.createdAt, prevStart, prevEnd)).length,
+        ),
         contacts: pctChange(contactsInPeriod, contactsInPrev),
       },
       sparks: {
         total: dailySparkline(tasksForWorkspace, sparkDays),
         completed: dailySparkline(
-          tasksForWorkspace.filter((t) => t.status === "completed"),
+          tasksForWorkspace
+            .filter((t) => t.completedAt)
+            .map((t) => ({ createdAt: t.completedAt! })),
           sparkDays,
         ),
         open: dailySparkline(
@@ -111,8 +117,8 @@ export function ReportsView() {
         ),
         contacts: dailySparkline(contactsForWorkspace, sparkDays),
       },
-      performance: taskVolumeByWeekday(tasksForWorkspace),
-      calendarBars: eventsByWeekday(eventsForWorkspace),
+      performance: taskVolumeByWeekday(tasksForWorkspace, range),
+      calendarBars: eventsByWeekday(eventsForWorkspace, range),
       board: taskBoardDistribution(tasksForWorkspace),
       activity: buildRecentActivity({
         messages,
@@ -140,8 +146,8 @@ export function ReportsView() {
     RANGE_OPTIONS.find((o) => o.id === range)?.label ?? "Last 30 days";
 
   return (
-    <div className="-m-4 min-h-full bg-[var(--pou-bg)]/60 p-4 sm:p-6 lg:-m-6">
-      <div className="mx-auto flex max-w-6xl flex-col gap-5">
+    <div className="-m-4 min-h-full min-w-0 overflow-x-hidden bg-[var(--pou-bg)]/60 p-4 sm:p-6 lg:-m-6">
+      <div className="mx-auto flex min-w-0 max-w-6xl flex-col gap-5">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-white shadow-sm">
@@ -197,7 +203,7 @@ export function ReportsView() {
           </div>
         </header>
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           <KpiCard
             label="Total Tasks"
             value={analytics?.total ?? "—"}
@@ -310,18 +316,26 @@ export function ReportsView() {
             <h4 className="mb-4 text-sm font-semibold text-foreground">
               Communication Performance
             </h4>
-            <div className="grid gap-6 sm:grid-cols-2">
+            <div className="grid min-w-0 grid-cols-1 gap-6 md:grid-cols-2">
               <IntegrationRing
                 label="Emails Received"
                 value={analytics?.mail.received ?? 0}
                 delta={analytics?.mail.receivedDelta ?? 0}
-                cap={20}
+                cap={Math.max(
+                  analytics?.mail.received ?? 0,
+                  analytics?.mail.sent ?? 0,
+                  1,
+                )}
               />
               <IntegrationRing
                 label="Emails Sent"
                 value={analytics?.mail.sent ?? 0}
                 delta={analytics?.mail.sentDelta ?? 0}
-                cap={15}
+                cap={Math.max(
+                  analytics?.mail.received ?? 0,
+                  analytics?.mail.sent ?? 0,
+                  1,
+                )}
               />
             </div>
             <p className="mt-4 text-[11px] text-muted">
@@ -456,14 +470,53 @@ function Sparkline({
   );
 }
 
+function ChartTooltip({
+  active,
+  points,
+  width,
+  height,
+  noun,
+}: {
+  active: number | null;
+  points: { x: number; y: number; day: string; value: number }[];
+  width: number;
+  height: number;
+  noun: string;
+}) {
+  const hovered = active == null ? null : points[active];
+  if (!hovered) return null;
+  const word = hovered.value === 1 ? noun : `${noun}s`;
+  return (
+    <div
+      role="tooltip"
+      className={cn(
+        "pointer-events-none absolute z-10 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-[10px] font-medium text-background shadow-sm",
+        active === 0
+          ? "translate-x-0"
+          : active === points.length - 1
+            ? "-translate-x-full"
+            : "-translate-x-1/2",
+        hovered.y < 36 ? "translate-y-2" : "-translate-y-[calc(100%+8px)]",
+      )}
+      style={{
+        left: `${(hovered.x / width) * 100}%`,
+        top: `${(hovered.y / height) * 100}%`,
+      }}
+    >
+      {hovered.day} · {hovered.value} {word}
+    </div>
+  );
+}
+
 function LineChart({
   data,
 }: {
-  data: { label: string; value: number }[];
+  data: { label: string; day: string; value: number }[];
 }) {
+  const [active, setActive] = useState<number | null>(null);
   const w = 360;
   const h = 160;
-  const pad = { t: 12, r: 8, b: 28, l: 8 };
+  const pad = { t: 16, r: 22, b: 28, l: 22 };
   const max = Math.max(1, ...data.map((d) => d.value));
   const points = data.map((d, i) => {
     const x =
@@ -475,14 +528,14 @@ function LineChart({
   });
   const line = points.map((p) => `${p.x},${p.y}`).join(" ");
   const area = `${points[0]?.x ?? 0},${h - pad.b} ${line} ${points[points.length - 1]?.x ?? 0},${h - pad.b}`;
-  const peak = points.reduce(
-    (best, p) => (p.value > best.value ? p : best),
-    points[0] ?? { value: 0, x: 0, y: 0, label: "" },
-  );
+  const hit = data.length > 14 ? 6 : 12;
 
   return (
-    <div className="w-full overflow-x-auto">
-      <svg viewBox={`0 0 ${w} ${h}`} className="h-44 w-full min-w-[280px]">
+    <div
+      className="relative w-full min-w-0 max-w-full"
+      onMouseLeave={() => setActive(null)}
+    >
+      <svg viewBox={`0 0 ${w} ${h}`} className="block h-44 w-full min-w-0 max-w-full">
         <defs>
           <linearGradient id="perf-fill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.25" />
@@ -498,49 +551,55 @@ function LineChart({
           strokeLinejoin="round"
           points={line}
         />
-        {points.map((p) => (
-          <circle
-            key={p.label}
-            cx={p.x}
-            cy={p.y}
-            r={p.value === peak.value && p.value > 0 ? 5 : 3.5}
-            fill="var(--surface)"
-            stroke="var(--accent)"
-            strokeWidth="2"
-          />
-        ))}
-        {peak.value > 0 ? (
-          <g>
-            <rect
-              x={Math.min(peak.x - 28, w - 56)}
-              y={peak.y - 32}
-              width={56}
-              height={22}
-              rx={6}
-              fill="var(--accent)"
+        {points.map((p, i) => (
+          <g key={`${p.day}-${i}`}>
+            <circle
+              cx={p.x}
+              cy={p.y}
+              r={hit}
+              fill="transparent"
+              className="cursor-pointer"
+              tabIndex={0}
+              role="button"
+              aria-label={`${p.day}, ${p.value} ${p.value === 1 ? "task" : "tasks"}`}
+              onMouseEnter={() => setActive(i)}
+              onFocus={() => setActive(i)}
+              onBlur={() => setActive((current) => (current === i ? null : current))}
             />
-            <text
-              x={Math.min(peak.x, w - 28)}
-              y={peak.y - 17}
-              textAnchor="middle"
-              className="fill-white text-[10px] font-semibold"
-            >
-              {peak.value} tasks
-            </text>
+            <circle
+              cx={p.x}
+              cy={p.y}
+              r={active === i ? 4.5 : 3.5}
+              fill="var(--surface)"
+              stroke="var(--accent)"
+              strokeWidth="2"
+              pointerEvents="none"
+            />
           </g>
-        ) : null}
-        {points.map((p) => (
-          <text
-            key={`${p.label}-x`}
-            x={p.x}
-            y={h - 6}
-            textAnchor="middle"
-            className="fill-[var(--muted)] text-[10px]"
-          >
-            {p.label}
-          </text>
         ))}
+        {points.map((p, i) =>
+          p.label ? (
+            <text
+              key={`${p.day}-x`}
+              x={p.x}
+              y={h - 6}
+              textAnchor={
+                i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"
+              }
+              className="fill-[var(--muted)] text-[10px]"
+            >
+              {p.label}
+            </text>
+          ) : null,
+        )}
       </svg>
+      <ChartTooltip
+        active={active}
+        points={points}
+        width={w}
+        height={h}
+        noun="task"
+      />
     </div>
   );
 }
@@ -548,23 +607,47 @@ function LineChart({
 function BarChart({
   data,
 }: {
-  data: { label: string; value: number }[];
+  data: { label: string; day: string; value: number }[];
 }) {
+  const [active, setActive] = useState<number | null>(null);
   const max = Math.max(1, ...data.map((d) => d.value));
+  const hovered = active == null ? null : data[active];
   return (
-    <div className="flex h-40 items-end justify-between gap-2 px-1">
-      {data.map((d) => (
-        <div key={d.label} className="flex flex-1 flex-col items-center gap-2">
-          <div
-            className="w-full max-w-8 rounded-t-lg bg-accent/80 transition-all"
-            style={{
-              height: `${Math.max(8, (d.value / max) * 120)}px`,
-            }}
-            title={`${d.value} events`}
-          />
-          <span className="text-[10px] text-muted">{d.label}</span>
+    <div className="relative" onMouseLeave={() => setActive(null)}>
+      {hovered ? (
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-[10px] font-medium text-background shadow-sm"
+        >
+          {hovered.day} · {hovered.value} {hovered.value === 1 ? "event" : "events"}
         </div>
-      ))}
+      ) : null}
+      <div className="flex h-40 items-end justify-between gap-1 px-1 pt-6">
+        {data.map((d, i) => (
+          <button
+            key={`${d.day}-${i}`}
+            type="button"
+            className="flex min-w-0 flex-1 flex-col items-center gap-2"
+            onMouseEnter={() => setActive(i)}
+            onFocus={() => setActive(i)}
+            onBlur={() => setActive((current) => (current === i ? null : current))}
+            aria-label={`${d.day}, ${d.value} ${d.value === 1 ? "event" : "events"}`}
+          >
+            <span
+              className={cn(
+                "w-full max-w-8 rounded-t-lg bg-accent/80",
+                active === i && "bg-accent",
+              )}
+              style={{
+                height: d.value === 0 ? 0 : `${Math.max(4, (d.value / max) * 104)}px`,
+              }}
+            />
+            <span className="h-3 max-w-full truncate text-[10px] text-muted">
+              {d.label}
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -46,7 +46,7 @@ export function HeaderNotifications() {
             aria-label="Close notifications"
             onClick={() => setOpen(false)}
           />
-          <div className="absolute right-0 z-50 mt-2 w-[min(100vw-2rem,22rem)] rounded-lg border border-border bg-surface shadow-lg">
+          <div className="absolute right-3 z-50 mt-2 w-[min(18rem,calc(100vw-24px))] max-w-[calc(100vw-24px)] rounded-lg border border-border bg-surface shadow-lg md:right-0 md:w-[22rem] md:max-w-[22rem]">
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <p className="text-sm font-semibold text-foreground">
                 Notifications
@@ -108,7 +108,7 @@ export function HeaderNotifications() {
                     )}
                     <button
                       type="button"
-                      className="shrink-0 rounded p-1 text-muted opacity-0 hover:bg-background hover:text-foreground group-hover:opacity-100"
+                      className="shrink-0 rounded p-1 text-muted opacity-100 hover:bg-background hover:text-foreground md:opacity-0 md:group-hover:opacity-100"
                       aria-label="Dismiss"
                       onClick={() => dismissNotification(n.id)}
                     >
@@ -139,9 +139,13 @@ function NotificationBody({
 
   return (
     <>
-      <p className="text-sm font-medium text-foreground">{n.title}</p>
+      <p className="break-words text-sm font-medium text-foreground [overflow-wrap:anywhere]">
+        {n.title}
+      </p>
       {n.body ? (
-        <p className="mt-0.5 truncate text-xs text-muted">{n.body}</p>
+        <p className="mt-0.5 line-clamp-2 break-words text-xs text-muted [overflow-wrap:anywhere]">
+          {n.body}
+        </p>
       ) : null}
       <p className="mt-1 text-[10px] text-muted">{when}</p>
     </>

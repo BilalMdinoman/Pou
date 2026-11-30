@@ -76,7 +76,7 @@ export function HeaderWorkspaceMenu() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "flex h-9 items-center gap-2 rounded-md border border-border bg-background pl-1.5 pr-2",
+          "flex h-9 items-center gap-1 rounded-md border border-border bg-background pl-1 pr-1 md:gap-2 md:pl-1.5 md:pr-2",
           "text-left transition-colors hover:border-accent/40 hover:bg-accent-soft/40",
           open && "border-accent/50 bg-accent-soft/30",
         )}
@@ -96,7 +96,7 @@ export function HeaderWorkspaceMenu() {
         </span>
         <ChevronDown
           className={cn(
-            "h-4 w-4 shrink-0 text-muted transition-transform",
+            "hidden h-4 w-4 shrink-0 text-muted transition-transform md:block",
             open && "rotate-180",
           )}
         />
@@ -111,7 +111,7 @@ export function HeaderWorkspaceMenu() {
             onClick={() => setOpen(false)}
           />
           <div
-            className="absolute right-0 z-50 mt-2 w-[min(100vw-2rem,18rem)] rounded-lg border border-border bg-surface p-1 shadow-lg"
+            className="absolute right-3 z-50 mt-2 w-[min(18rem,calc(100vw-24px))] max-w-[calc(100vw-24px)] rounded-lg border border-border bg-surface p-1 shadow-lg md:right-0 md:w-[18rem] md:max-w-[18rem]"
             role="menu"
           >
             <p className="px-3 py-2 text-xs font-medium uppercase tracking-wide text-muted">

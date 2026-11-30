@@ -1,6 +1,7 @@
 import type { AgentChatApiAttachment, AgentChatApiContext } from "@/lib/agent-api-types";
 import { GROQ_AGENT_TOOLS } from "@/lib/agent-tools-schema";
 import type { GroqToolCall } from "@/lib/agent-tools-schema";
+import { GroqLimitError, isGroqUsageLimit } from "@/lib/groq-limit";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
@@ -149,11 +150,96 @@ export type GroqCompletionResult =
   | { kind: "message"; content: string; model: string }
   | { kind: "tool_calls"; tool_calls: GroqToolCall[]; model: string };
 
+type GroqChatJson = {
+  choices?: {
+    message?: {
+      content?: string | null;
+      reasoning?: string;
+      tool_calls?: GroqToolCall[];
+    };
+    finish_reason?: string;
+  }[];
+  error?: { message?: string; code?: string } | string;
+};
+
+function groqErrorText(json: GroqChatJson, status: number) {
+  const err = json.error;
+  if (typeof err === "string" && err.trim()) return err.trim();
+  if (err && typeof err === "object") {
+    const message = err.message?.trim() ?? "";
+    const code = err.code?.trim() ?? "";
+    return [message, code].filter(Boolean).join(" ") || `Groq request failed (${status})`;
+  }
+  return `Groq request failed (${status})`;
+}
+
 function groqToolsForContext(ctx: AgentChatApiContext) {
   if (!ctx.mailFocus) return GROQ_AGENT_TOOLS;
   return GROQ_AGENT_TOOLS.filter(
     (t) => t.function.name !== "save_email_draft",
   );
+}
+
+function fallbackGroqModel(primary: string) {
+  const configured = process.env.GROQ_FALLBACK_MODEL?.trim();
+  if (!configured || configured === primary) return null;
+  return configured;
+}
+
+async function requestGroqCompletion(opts: {
+  apiKey: string;
+  model: string;
+  messages: unknown[];
+  tools: ReturnType<typeof groqToolsForContext>;
+}): Promise<GroqCompletionResult> {
+  const res = await fetch(GROQ_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${opts.apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: opts.model,
+      messages: opts.messages,
+      tools: opts.tools,
+      tool_choice: "auto",
+      temperature: 0.55,
+      max_tokens: 1200,
+    }),
+  });
+
+  let json: GroqChatJson = {};
+  try {
+    json = (await res.json()) as GroqChatJson;
+  } catch {
+    json = {};
+  }
+
+  if (!res.ok) {
+    const raw = groqErrorText(json, res.status);
+    if (isGroqUsageLimit(res.status, raw)) throw new GroqLimitError(raw);
+    throw new Error(raw);
+  }
+
+  const msg = json.choices?.[0]?.message;
+  const finish = json.choices?.[0]?.finish_reason;
+
+  if (msg?.tool_calls?.length || finish === "tool_calls") {
+    const tool_calls = msg?.tool_calls ?? [];
+    if (!tool_calls.length) {
+      throw new Error("Groq requested tools but returned none.");
+    }
+    return { kind: "tool_calls", tool_calls, model: opts.model };
+  }
+
+  const content =
+    (typeof msg?.content === "string" ? msg.content.trim() : "") ||
+    msg?.reasoning?.trim();
+  if (!content) {
+    throw new Error("Groq returned an empty response.");
+  }
+
+  return { kind: "message", content, model: opts.model };
 }
 
 export async function completeGroqAgent(opts: {
@@ -187,57 +273,23 @@ export async function completeGroqAgent(opts: {
     { role: "system" as const, content: buildSystemPrompt(opts.context) },
     ...turns,
   ];
+  const tools = groqToolsForContext(opts.context);
 
-  const res = await fetch(GROQ_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
+  try {
+    return await requestGroqCompletion({
+      apiKey,
       model,
       messages: groqMessages,
-      tools: groqToolsForContext(opts.context),
-      tool_choice: "auto",
-      temperature: 0.55,
-      max_tokens: 1200,
-    }),
-  });
-
-  const json = (await res.json()) as {
-    choices?: {
-      message?: {
-        content?: string | null;
-        reasoning?: string;
-        tool_calls?: GroqToolCall[];
-      };
-      finish_reason?: string;
-    }[];
-    error?: { message?: string };
-  };
-
-  if (!res.ok) {
-    const msg = json.error?.message ?? `Groq request failed (${res.status})`;
-    throw new Error(msg);
+      tools,
+    });
+  } catch (error) {
+    const fallback = useVision ? null : fallbackGroqModel(model);
+    if (!(error instanceof GroqLimitError) || !fallback) throw error;
+    return requestGroqCompletion({
+      apiKey,
+      model: fallback,
+      messages: groqMessages,
+      tools,
+    });
   }
-
-  const msg = json.choices?.[0]?.message;
-  const finish = json.choices?.[0]?.finish_reason;
-
-  if (msg?.tool_calls?.length || finish === "tool_calls") {
-    const tool_calls = msg?.tool_calls ?? [];
-    if (!tool_calls.length) {
-      throw new Error("Groq requested tools but returned none.");
-    }
-    return { kind: "tool_calls", tool_calls, model };
-  }
-
-  const content =
-    (typeof msg?.content === "string" ? msg.content.trim() : "") ||
-    msg?.reasoning?.trim();
-  if (!content) {
-    throw new Error("Groq returned an empty response.");
-  }
-
-  return { kind: "message", content, model };
 }

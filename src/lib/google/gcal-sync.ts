@@ -27,7 +27,22 @@ type GCalEvent = {
   end?: { date?: string; dateTime?: string };
   attendees?: { email?: string; displayName?: string }[];
   reminders?: { overrides?: { minutes?: number }[] };
+  hangoutLink?: string;
+  conferenceData?: {
+    entryPoints?: { entryPointType?: string; uri?: string }[];
+  };
 };
+
+function conferenceUrl(item: GCalEvent): string | undefined {
+  const points = item.conferenceData?.entryPoints ?? [];
+  const video =
+    points.find((point) => point.entryPointType === "video" && point.uri)?.uri ??
+    points.find((point) => point.uri && /zoom\.(us|com)|meet\.google\.com/i.test(point.uri))
+      ?.uri ??
+    item.hangoutLink;
+  const url = video?.trim();
+  return url || undefined;
+}
 
 function googleBody(event: CalendarEvent) {
   const allDay = event.allDay;
@@ -108,6 +123,7 @@ function toLocalEvent(
     title: item.summary?.trim() || "(No title)",
     description: item.description,
     location: item.location,
+    meetingUrl: conferenceUrl(item),
     startAt,
     endAt,
     allDay,

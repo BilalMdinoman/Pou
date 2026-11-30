@@ -1,6 +1,7 @@
 import { completeGroqAgent } from "@/lib/agent-groq";
 import type { GroqTurnMessage } from "@/lib/agent-groq";
 import { groqConfigured } from "@/lib/agent-groq";
+import { GroqLimitError } from "@/lib/groq-limit";
 import type {
   AgentChatApiRequest,
   AgentChatApiResponse,
@@ -81,6 +82,12 @@ export async function POST(request: Request) {
       model: result.model,
     } satisfies AgentChatApiResponse);
   } catch (e) {
+    if (e instanceof GroqLimitError) {
+      return Response.json(
+        { error: e.message, code: "rate_limit" } satisfies AgentChatApiResponse,
+        { status: 429 },
+      );
+    }
     const message =
       e instanceof Error ? e.message : "Could not reach Groq.";
     return Response.json(

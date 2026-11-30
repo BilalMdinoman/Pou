@@ -32,6 +32,7 @@ type EmailAccountsContextValue = {
     id?: string;
     displayName: string;
     emailAddress: string;
+    avatarUrl?: string;
     syncStatus?: EmailAccount["syncStatus"];
   }) => string;
 };
@@ -163,30 +164,37 @@ export function EmailAccountsProvider({
       id?: string;
       displayName: string;
       emailAddress: string;
+      avatarUrl?: string;
       syncStatus?: EmailAccount["syncStatus"];
     }): string => {
       const existing = accounts.find(
         (a) =>
           a.workspaceId === workspaceId &&
-          a.emailAddress === input.emailAddress,
+          a.emailAddress.toLowerCase() === input.emailAddress.toLowerCase(),
       );
       if (existing) {
         const nextId = input.id ?? existing.id;
         const nextSync = input.syncStatus ?? existing.syncStatus;
-        if (nextId !== existing.id || nextSync !== existing.syncStatus) {
+        const nextAvatar = input.avatarUrl?.trim() || existing.avatarUrl;
+        if (
+          nextId !== existing.id ||
+          nextSync !== existing.syncStatus ||
+          nextAvatar !== existing.avatarUrl
+        ) {
           if (nextId !== existing.id) {
             remapMailMessagesAccountId(workspaceId, existing.id, nextId);
           }
           const updated: EmailAccount = {
             ...existing,
             id: nextId,
+            avatarUrl: nextAvatar,
             syncStatus: nextSync,
             connectionStatus: "connected",
           };
           persist(
             accounts.map((a) =>
               a.workspaceId === workspaceId &&
-              a.emailAddress === input.emailAddress
+              a.emailAddress.toLowerCase() === input.emailAddress.toLowerCase()
                 ? updated
                 : a,
             ),
@@ -200,6 +208,7 @@ export function EmailAccountsProvider({
         workspaceId,
         displayName: input.displayName,
         emailAddress: input.emailAddress,
+        avatarUrl: input.avatarUrl?.trim() || undefined,
         provider: "google",
         isPrimary: accountsForWorkspace.length === 0,
         connectionStatus: "connected",

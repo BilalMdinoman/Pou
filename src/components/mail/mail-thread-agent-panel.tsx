@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { buildAgentContextFromStorage } from "@/lib/agent-context-from-storage";
 import type { AgentMessage } from "@/lib/agent-chat-storage";
-import { runAgentConversation } from "@/lib/agent-client";
+import { AgentRequestError, runAgentConversation } from "@/lib/agent-client";
 import type { AgentToolExecutor } from "@/lib/agent-tool-executor";
 import { loadEmailAccounts } from "@/lib/email-accounts-storage";
 import { loadRecords } from "@/lib/records-storage";
@@ -55,6 +55,7 @@ export function MailThreadAgentWidget({
       <PouAvatar
         size="sm"
         animated={false}
+        variant="bot"
         className={cn(
           "!h-6 !w-6 rounded-full border-0 bg-transparent shadow-none",
           open && "text-white",
@@ -306,13 +307,17 @@ export function MailThreadAgentPanel({
         const el = scrollRef.current;
         if (el) el.scrollTop = el.scrollHeight;
       });
-    } catch {
+    } catch (e) {
+      const content =
+        e instanceof AgentRequestError && e.code === "rate_limit"
+          ? e.message
+          : "I couldn't reach Pöü right now. Try again in a moment.";
       setMessages((m) => [
         ...m,
         {
           id: `msg-${crypto.randomUUID()}`,
           role: "assistant",
-          content: "I couldn't reach Pöü right now. Try again in a moment.",
+          content,
           createdAt: new Date().toISOString(),
         },
       ]);
@@ -353,7 +358,7 @@ export function MailThreadAgentPanel({
     <div className="mb-2 overflow-hidden rounded-xl border border-border bg-surface shadow-[0_8px_30px_-12px_rgba(104,66,194,0.25)]">
       <header className="flex items-start justify-between gap-2 border-b border-border bg-gradient-to-r from-accent-soft/50 to-surface px-3 py-2.5">
         <div className="flex items-center gap-2.5">
-          <PouAvatar size="sm" animated className="!h-8 !w-8 rounded-lg" />
+          <PouAvatar size="sm" animated variant="bot" className="!h-8 !w-8 rounded-lg" />
           <div>
             <p className="text-sm font-semibold text-foreground">Pöü · agentic</p>
             <p className="line-clamp-1 text-[11px] text-muted">{head.subject}</p>
@@ -385,7 +390,7 @@ export function MailThreadAgentPanel({
 
       <div
         ref={scrollRef}
-        className="max-h-44 space-y-2.5 overflow-y-auto px-3 py-2.5"
+        className="max-h-44 min-w-0 space-y-2.5 overflow-x-hidden overflow-y-auto px-3 py-2.5"
       >
         {messages.length === 0 ? (
           <p className="text-center text-[11px] text-muted">
@@ -396,7 +401,7 @@ export function MailThreadAgentPanel({
             <div
               key={m.id}
               className={cn(
-                "flex gap-2",
+                "flex w-full min-w-0 gap-2",
                 m.role === "user" ? "flex-row-reverse" : "flex-row",
               )}
             >
@@ -404,6 +409,7 @@ export function MailThreadAgentPanel({
                 <PouAvatar
                   size="sm"
                   animated={false}
+                  variant="bot"
                   className="!h-6 !w-6 shrink-0 rounded-md"
                 />
               ) : (
@@ -411,14 +417,16 @@ export function MailThreadAgentPanel({
               )}
               <div
                 className={cn(
-                  "max-w-[85%] rounded-xl px-2.5 py-2 text-[12px] leading-snug",
+                  "min-w-0 max-w-[min(85%,calc(100%-2rem))] overflow-hidden rounded-xl px-2.5 py-2 text-[12px] leading-snug",
                   m.role === "assistant"
                     ? "border border-border bg-background text-foreground"
                     : "bg-accent text-white",
                 )}
               >
                 {m.content ? (
-                  <p className="whitespace-pre-wrap">{m.content}</p>
+                  <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                    {m.content}
+                  </p>
                 ) : null}
                 {m.attachments?.length ? (
                   <AgentAttachmentList

@@ -87,6 +87,8 @@ export type CalendarEvent = {
   title: string;
   description?: string;
   location?: string;
+  /** Zoom, Google Meet, or other conference URL when the calendar provides one. */
+  meetingUrl?: string;
   startAt: string;
   endAt: string;
   allDay: boolean;

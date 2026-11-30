@@ -16,6 +16,7 @@ export async function POST() {
       displayName: string;
       emailAddress: string;
       accountId?: string;
+      avatarUrl?: string;
       syncStatus: string;
     };
     return NextResponse.json({ account });

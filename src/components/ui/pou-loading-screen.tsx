@@ -1,6 +1,6 @@
 "use client";
 
-import { PouAvatar } from "@/components/agent/pou-avatar";
+import { PouLogo } from "@/components/brand/pou-mark";
 import { cn } from "@/lib/cn";
 
 export function PouLoadingScreen({
@@ -22,7 +22,7 @@ export function PouLoadingScreen({
       role="status"
       aria-live="polite"
     >
-      <PouAvatar size="md" animated />
+      <PouLogo className="w-40" />
       <p className="text-sm text-muted">{message}</p>
     </div>
   );

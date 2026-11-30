@@ -114,7 +114,7 @@ export function DashboardView() {
     const inboxHeads = enrichThreadHeads(inbox, all);
     const heads = [...inboxHeads]
       .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
-      .slice(0, 4);
+      .slice(0, 6);
     const unread = inboxHeads.filter((m) => m.unread).length;
     return { heads, unread, all };
   }, [hydrated, activeWorkspace.id, mailTick]);
@@ -208,8 +208,8 @@ export function DashboardView() {
   ]);
 
   return (
-    <div className="-m-4 min-h-full bg-[var(--pou-bg)]/70 p-4 sm:p-5 lg:-m-6 lg:p-6">
-      <div className="mx-auto flex max-w-6xl flex-col gap-5">
+    <div className="-m-4 min-h-full min-w-0 overflow-x-hidden bg-[var(--pou-bg)]/70 p-4 sm:p-5 lg:-m-6 lg:p-6">
+      <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5">
         <header className="flex flex-col gap-4 pb-1 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">
@@ -225,7 +225,7 @@ export function DashboardView() {
           </span>
         </header>
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           <StatCard
             label="Tasks"
             value={hydrated ? openTasks.length : "—"}
@@ -263,8 +263,8 @@ export function DashboardView() {
           />
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-12">
-          <div className="flex flex-col gap-4 lg:col-span-4">
+        <div className="grid w-full min-w-0 max-w-full gap-2.5 sm:gap-4 lg:grid-cols-12">
+          <div className="flex w-full min-w-0 max-w-full flex-col gap-2.5 sm:gap-4 lg:col-span-4">
             <DashCard
               title="Today's Schedule"
               action={
@@ -313,8 +313,8 @@ export function DashboardView() {
               </div>
             </DashCard>
 
-            <DashCard title="Priority Tasks">
-              <ul className="space-y-4">
+            <DashCard title="Priority Tasks" className="w-full min-w-0 max-w-full">
+              <ul className="w-full min-w-0 space-y-4">
                 {(dash?.priorities ?? []).map((task) => (
                   <PriorityTaskRow key={task.id} task={task} />
                 ))}
@@ -334,7 +334,7 @@ export function DashboardView() {
 
           <DashCard
             title="Recent Messages"
-            className="lg:col-span-5"
+            className="w-full min-w-0 max-w-full lg:col-span-5"
             action={
               <Link
                 href="/mail"
@@ -344,12 +344,12 @@ export function DashboardView() {
               </Link>
             }
           >
-            <ul className="divide-y divide-border">
+            <ul className="w-full min-w-0 divide-y divide-border">
               {(mail?.heads ?? []).map((m) => (
-                <li key={m.id}>
+                <li key={m.id} className="min-w-0">
                   <Link
                     href={`/mail?thread=${m.threadId}&msg=${m.id}`}
-                    className="flex items-center gap-3 py-3 transition hover:bg-accent-soft/30 -mx-2 px-2 rounded-xl"
+                    className="flex w-full min-w-0 max-w-full items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-accent-soft/30 sm:-mx-2"
                   >
                     <MailAvatar
                       name={m.fromName}
@@ -360,18 +360,18 @@ export function DashboardView() {
                       className="shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {m.fromName}
-                      </p>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                          {m.fromName}
+                        </p>
+                        {m.unread ? (
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-red-500" />
+                        ) : null}
+                        <span className="shrink-0 text-[11px] text-muted">
+                          {formatMailRelativeTime(m.receivedAt)}
+                        </span>
+                      </div>
                       <p className="truncate text-xs text-muted">{m.subject}</p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {m.unread ? (
-                        <span className="h-2 w-2 rounded-full bg-red-500" />
-                      ) : null}
-                      <span className="text-[11px] text-muted">
-                        {formatMailRelativeTime(m.receivedAt)}
-                      </span>
                     </div>
                   </Link>
                 </li>
@@ -384,9 +384,10 @@ export function DashboardView() {
             </ul>
           </DashCard>
 
-          <div className="flex flex-col gap-4 lg:col-span-3">
+          <div className="flex w-full min-w-0 max-w-full flex-col gap-2.5 sm:gap-4 lg:col-span-3">
             <DashCard
               title="Workspace Activity"
+              className="w-full min-w-0 max-w-full"
               action={
                 <Link
                   href="/reports"
@@ -396,7 +397,7 @@ export function DashboardView() {
                 </Link>
               }
             >
-              <Link href="/reports" className="block rounded-xl transition hover:bg-accent-soft/20 -m-1 p-1">
+              <div className="block w-full min-w-0 max-w-full rounded-xl sm:-m-1 sm:p-1">
                 {dash ? (
                   <ActivityChart data={dash.activity} />
                 ) : (
@@ -405,11 +406,11 @@ export function DashboardView() {
                 <p className="mt-2 text-center text-[11px] text-muted">
                   Last 7 days
                 </p>
-              </Link>
+              </div>
             </DashCard>
 
-            <DashCard title="Quick Actions">
-              <div className="grid grid-cols-2 gap-2">
+            <DashCard title="Quick Actions" className="w-full min-w-0 max-w-full">
+              <div className="grid w-full min-w-0 max-w-full grid-cols-2 gap-2.5 sm:gap-2">
                 <QuickAction
                   href="/mail?compose=1"
                   label="Compose Mail"
@@ -569,13 +570,13 @@ function DashCard({
   return (
     <section
       className={cn(
-        "rounded-2xl border border-border/80 bg-surface p-4 shadow-sm sm:p-5",
+        "w-full min-w-0 max-w-full rounded-2xl border border-border/80 bg-surface p-3.5 shadow-sm sm:p-5",
         className,
       )}
     >
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        {action}
+      <div className="mb-3 flex min-w-0 items-center justify-between gap-2">
+        <h2 className="min-w-0 truncate text-sm font-semibold text-foreground">{title}</h2>
+        {action ? <div className="shrink-0">{action}</div> : null}
       </div>
       {children}
     </section>
@@ -653,14 +654,14 @@ function PriorityTaskRow({ task }: { task: Task }) {
         : "text-sky-500";
 
   return (
-    <li className="flex gap-3">
+    <li className="flex min-w-0 gap-3">
       <Link href="/tasks" className="mt-0.5 text-muted hover:text-accent">
         <Circle className="h-4 w-4" />
       </Link>
       <div className="min-w-0 flex-1">
         <Link
           href="/tasks"
-          className="text-sm font-medium text-foreground hover:text-accent-deep"
+          className="block break-words text-sm font-medium text-foreground hover:text-accent-deep [overflow-wrap:anywhere]"
         >
           {task.title}
         </Link>
@@ -680,11 +681,12 @@ function PriorityTaskRow({ task }: { task: Task }) {
 function ActivityChart({
   data,
 }: {
-  data: { label: string; value: number }[];
+  data: { label: string; day: string; value: number }[];
 }) {
+  const [active, setActive] = useState<number | null>(null);
   const w = 260;
   const h = 120;
-  const pad = { t: 8, r: 4, b: 22, l: 4 };
+  const pad = { t: 8, r: 22, b: 24, l: 22 };
   const maxY = Math.max(1, ...data.map((d) => d.value));
   const points = data.map((d, i) => {
     const x =
@@ -694,60 +696,88 @@ function ActivityChart({
     return { ...d, x, y };
   });
   const line = points.map((p) => `${p.x},${p.y}`).join(" ");
-  const today = points[points.length - 1];
+  const hovered = active == null ? null : points[active];
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="w-full">
-      <polyline
-        fill="none"
-        stroke="var(--accent)"
-        strokeWidth="2"
-        strokeLinecap="round"
-        points={line}
-      />
-      {points.map((p, i) => (
-        <circle
-          key={`${p.label}-${i}`}
-          cx={p.x}
-          cy={p.y}
-          r={3}
-          fill="var(--surface)"
+    <div
+      className="relative w-full min-w-0 max-w-full"
+      onMouseLeave={() => setActive(null)}
+    >
+      <svg viewBox={`0 0 ${w} ${h}`} className="block h-auto w-full min-w-0 max-w-full">
+        <polyline
+          fill="none"
           stroke="var(--accent)"
           strokeWidth="2"
+          strokeLinecap="round"
+          points={line}
         />
-      ))}
-      {today ? (
-        <g>
-          <rect
-            x={(w - 80) / 2}
-            y={4}
-            width={80}
-            height={20}
-            rx={4}
-            fill="var(--foreground)"
-          />
+        {points.map((p, i) => {
+          const countLabel = `${p.value} ${p.value === 1 ? "activity" : "activities"}`;
+          return (
+            <g key={`${p.label}-${i}`}>
+              <circle
+                cx={p.x}
+                cy={p.y}
+                r={12}
+                fill="transparent"
+                className="cursor-pointer"
+                tabIndex={0}
+                role="button"
+                aria-label={`${p.day}, ${countLabel}`}
+                onMouseEnter={() => setActive(i)}
+                onFocus={() => setActive(i)}
+                onBlur={() =>
+                  setActive((current) => (current === i ? null : current))
+                }
+              />
+              <circle
+                cx={p.x}
+                cy={p.y}
+                r={active === i ? 4 : 3}
+                fill="var(--surface)"
+                stroke="var(--accent)"
+                strokeWidth="2"
+                pointerEvents="none"
+              />
+            </g>
+          );
+        })}
+        {points.map((p, i) => (
           <text
-            x={w / 2}
-            y={17}
-            textAnchor="middle"
-            className="fill-[var(--background)] text-[9px] font-medium"
+            key={`${p.label}-lbl-${i}`}
+            x={p.x}
+            y={h - 6}
+            textAnchor={
+              i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"
+            }
+            className="fill-[var(--muted)] text-[9px]"
           >
-            {today.value} activities
+            {p.label}
           </text>
-        </g>
-      ) : null}
-      {points.map((p, i) => (
-        <text
-          key={`${p.label}-lbl-${i}`}
-          x={p.x}
-          y={h - 4}
-          textAnchor="middle"
-          className="fill-[var(--muted)] text-[9px]"
+        ))}
+      </svg>
+      {hovered ? (
+        <div
+          role="tooltip"
+          className={cn(
+            "pointer-events-none absolute z-10 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-[10px] font-medium text-background shadow-sm",
+            active === 0
+              ? "translate-x-0"
+              : active === points.length - 1
+                ? "-translate-x-full"
+                : "-translate-x-1/2",
+            hovered.y < 36 ? "translate-y-2" : "-translate-y-[calc(100%+8px)]",
+          )}
+          style={{
+            left: `${(hovered.x / w) * 100}%`,
+            top: `${(hovered.y / h) * 100}%`,
+          }}
         >
-          {p.label}
-        </text>
-      ))}
-    </svg>
+          {hovered.day} · {hovered.value}{" "}
+          {hovered.value === 1 ? "activity" : "activities"}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -763,12 +793,12 @@ function QuickAction({
   return (
     <Link
       href={href}
-      className="flex flex-col items-center gap-2 rounded-xl border border-border bg-background px-2 py-3 text-center transition hover:border-accent/30 hover:bg-accent-soft/40"
+      className="flex w-full min-w-0 max-w-full flex-col items-center gap-2 rounded-xl border border-border bg-background px-1.5 py-3 text-center transition hover:border-accent/30 hover:bg-accent-soft/40 sm:px-2"
     >
-      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent-deep">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-deep">
         {icon}
       </span>
-      <span className="text-[11px] font-medium leading-tight text-foreground">
+      <span className="max-w-full break-words text-[11px] font-medium leading-tight text-foreground">
         {label}
       </span>
     </Link>

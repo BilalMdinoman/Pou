@@ -1,5 +1,6 @@
 "use client";
 
+import { MeetingBadge } from "@/components/calendar/meeting-badge";
 import { CalendarSidebar } from "@/components/calendar/calendar-sidebar";
 import { CalendarTimeGrid } from "@/components/calendar/calendar-time-grid";
 import { CalendarEventDialog } from "@/components/calendar/calendar-event-dialog";
@@ -11,6 +12,7 @@ import {
   categoryForEvent,
   categoryStyle,
   dateKey,
+  meetingProvider,
   startOfWeek,
 } from "@/lib/calendar-utils";
 import type { CalendarEvent } from "@/lib/types/records";
@@ -331,6 +333,7 @@ function MonthGrid({
                 {events.slice(0, 3).map((ev) => {
                   const cat = categoryForEvent(ev);
                   const s = categoryStyle(cat);
+                  const provider = meetingProvider(ev);
                   return (
                     <li key={ev.id}>
                       <button
@@ -340,11 +343,14 @@ function MonthGrid({
                           onEventClick(ev);
                         }}
                         className={cn(
-                          "w-full truncate rounded-md px-1 py-0.5 text-left text-[10px] font-medium hover:opacity-90",
+                          "flex w-full min-w-0 items-center gap-1 rounded-md px-1 py-0.5 text-left text-[10px] font-medium hover:opacity-90",
                           s.chip,
                         )}
                       >
-                        {ev.title}
+                        {provider ? (
+                          <MeetingBadge provider={provider} className="h-3 w-3" />
+                        ) : null}
+                        <span className="min-w-0 flex-1 truncate">{ev.title}</span>
                       </button>
                     </li>
                   );

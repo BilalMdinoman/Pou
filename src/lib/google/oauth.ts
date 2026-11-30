@@ -63,7 +63,11 @@ export async function fetchGoogleUserEmail(accessToken: string) {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) throw new Error("Failed to load Google profile");
-  const data = (await res.json()) as { email?: string; name?: string };
+  const data = (await res.json()) as {
+    email?: string;
+    name?: string;
+    picture?: string;
+  };
   if (!data.email) throw new Error("Google profile missing email");
   return data;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { AuthOperatorSync } from "@/components/auth/auth-operator-sync";
 import { ProductionPurge } from "@/components/production/production-purge";
 import { AgentChatProvider } from "./agent-chat-provider";
 import { EmailAccountsProvider } from "./email-accounts-provider";
@@ -13,6 +14,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     <ThemeProvider>
       <ProductionPurge />
       <WorkspaceProvider>
+        <AuthOperatorSync />
         <WorkspaceDataProvider>
           <EmailAccountsProvider>
             <MailAutoSyncRunner />

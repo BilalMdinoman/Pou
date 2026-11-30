@@ -2,7 +2,7 @@ import { isContactPhotoUrl, lookupSenderPhoto, rememberSenderPhoto } from "@/lib
 
 export const GOOGLE_RECONNECT_EVENT = "pou-google-reconnect-required";
 
-const MISS_KEY = "pou-sender-photo-miss-v3";
+const MISS_KEY = "pou-sender-photo-miss-v4";
 
 type Waiter = {
   workspaceId: string;

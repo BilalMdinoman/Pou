@@ -1,5 +1,6 @@
 "use client";
 
+import { MeetingBadge } from "@/components/calendar/meeting-badge";
 import { MailAvatar } from "@/components/mail/mail-avatar";
 import { useWorkspace } from "@/components/providers/workspace-provider";
 import { cn } from "@/lib/cn";
@@ -7,6 +8,7 @@ import {
   EVENT_CATEGORIES,
   categoryForEvent,
   dateKey,
+  meetingProvider,
   startOfWeek,
 } from "@/lib/calendar-utils";
 import type { CalendarEvent } from "@/lib/types/records";
@@ -48,6 +50,7 @@ export function CalendarSidebar({
   const upcoming = [...events]
     .filter((e) => new Date(e.endAt) >= now)
     .sort((a, b) => a.startAt.localeCompare(b.startAt))[0];
+  const upcomingProvider = upcoming ? meetingProvider(upcoming) : null;
 
   const miniMonth = cursor.getMonth();
   const miniYear = cursor.getFullYear();
@@ -114,9 +117,16 @@ export function CalendarSidebar({
           className="w-full rounded-2xl border border-border bg-surface p-3 text-left shadow-sm transition hover:border-accent/35 hover:bg-accent-soft/20"
         >
           <div className="flex gap-2">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
-              <Video className="h-4 w-4" />
-            </div>
+            {upcomingProvider ? (
+              <MeetingBadge
+                provider={upcomingProvider}
+                className="h-9 w-9 rounded-xl"
+              />
+            ) : (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+                <Video className="h-4 w-4" />
+              </div>
+            )}
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-foreground">
                 {upcoming.title}

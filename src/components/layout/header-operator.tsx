@@ -21,19 +21,15 @@ export function HeaderOperator() {
       )}
       title={operator.name}
     >
-      {src && !broken ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
-          alt=""
-          className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-border"
-          onError={() => setBroken(true)}
-        />
-      ) : (
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent-deep">
-          {first.slice(0, 1)}
-        </span>
-      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src && !broken ? src : "/pou-bot-icon.jpg"}
+        alt=""
+        className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-border"
+        onError={() => {
+          if (src) setBroken(true);
+        }}
+      />
       <span className="max-w-[120px] truncate text-sm font-medium text-foreground">
         {first}
       </span>

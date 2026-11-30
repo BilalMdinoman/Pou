@@ -2,6 +2,7 @@
 
 import { AddContactDialog } from "@/components/contacts/add-contact-dialog";
 import { ContactDetailDialog } from "@/components/contacts/contact-detail-dialog";
+import { useAccountContactPhoto } from "@/components/contacts/use-account-contact-photo";
 import { MailAvatar } from "@/components/mail/mail-avatar";
 import { useWorkspace } from "@/components/providers/workspace-provider";
 import { useWorkspaceData } from "@/components/providers/workspace-data-provider";
@@ -14,6 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 export function ContactsView() {
   const { activeWorkspace } = useWorkspace();
   const { contactsForWorkspace, hydrated } = useWorkspaceData();
+  const accountPhoto = useAccountContactPhoto(contactsForWorkspace);
   const [addOpen, setAddOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const searchParams = useSearchParams();
@@ -78,6 +80,7 @@ export function ContactsView() {
                       name={c.fullName}
                       email={c.email}
                       size="sm"
+                      fallbackPhotoUrl={accountPhoto(c)}
                       className="!h-11 !w-11 shrink-0 rounded-full ring-2 ring-surface"
                     />
                     <div className="min-w-0 flex-1">
@@ -109,6 +112,7 @@ export function ContactsView() {
       <AddContactDialog open={addOpen} onClose={() => setAddOpen(false)} />
       <ContactDetailDialog
         contact={selected}
+        fallbackPhotoUrl={selected ? accountPhoto(selected) : undefined}
         onClose={() => setSelectedId(null)}
       />
     </div>

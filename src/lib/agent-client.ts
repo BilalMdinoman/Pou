@@ -90,6 +90,16 @@ export function buildAgentChatContext(opts: {
   };
 }
 
+export class AgentRequestError extends Error {
+  readonly code?: "rate_limit";
+
+  constructor(message: string, code?: "rate_limit") {
+    super(message);
+    this.name = "AgentRequestError";
+    this.code = code;
+  }
+}
+
 function toApiAttachments(attachments: AgentAttachment[]) {
   return attachments.map((a) => ({
     id: a.id,
@@ -113,7 +123,9 @@ async function postAgent(
   });
   const data = (await res.json()) as AgentChatApiResponse;
   if (!res.ok) {
-    throw new Error("error" in data ? data.error : "Agent request failed.");
+    const message = "error" in data ? data.error : "Agent request failed.";
+    const code = "code" in data ? data.code : undefined;
+    throw new AgentRequestError(message, code);
   }
   return data;
 }

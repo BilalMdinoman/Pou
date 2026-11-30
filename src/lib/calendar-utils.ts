@@ -172,6 +172,45 @@ export function formatHourLabel(hour: number) {
   }).format(d);
 }
 
+function meetingHost(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    return new URL(trimmed).hostname.replace(/^www\./, "").toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/** Zoom or Google Meet when a real link is present. Other links stay unlabeled. */
+export function meetingProvider(event: {
+  meetingUrl?: string;
+  url?: string;
+  location?: string;
+  description?: string;
+}): "zoom" | "meet" | null {
+  const blobs = [event.meetingUrl, event.url, event.location, event.description].filter(
+    (value): value is string => Boolean(value?.trim()),
+  );
+  for (const blob of blobs) {
+    const links = blob.match(/https?:\/\/[^\s<>"')\]]+/gi) ?? [];
+    for (const link of links) {
+      const host = meetingHost(link);
+      if (!host) continue;
+      if (
+        host === "zoom.us" ||
+        host === "zoom.com" ||
+        host.endsWith(".zoom.us") ||
+        host.endsWith(".zoom.com")
+      ) {
+        return "zoom";
+      }
+      if (host === "meet.google.com") return "meet";
+    }
+  }
+  return null;
+}
+
 export const GRID_HOUR_START = 7;
 export const GRID_HOUR_END = 20;
 export const GRID_ROW_PX = 52;

@@ -54,7 +54,12 @@ export function mergeGoogleEvents(
       const localNewer = !prev.id.startsWith("gcal~") && prev.updatedAt > event.updatedAt;
       merged.push(
         localNewer
-          ? { ...prev, googleCalendarId: event.googleCalendarId, googleEventId: event.googleEventId }
+          ? {
+              ...prev,
+              meetingUrl: event.meetingUrl ?? prev.meetingUrl,
+              googleCalendarId: event.googleCalendarId,
+              googleEventId: event.googleEventId,
+            }
           : { ...event, id: prev.id, createdAt: prev.createdAt },
       );
       if (event.googleCalendarId && event.googleEventId) {

@@ -1,20 +1,33 @@
 "use client";
 
-import { useEmailAccounts } from "@/components/providers/email-accounts-provider";
+import { useWorkspace } from "@/components/providers/workspace-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { friendlyAuthError } from "@/lib/auth-errors";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 export function LoginForm() {
   const configured = isSupabaseConfigured();
-  const { connectGoogle, primaryAccount } = useEmailAccounts();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { operator, updateOperator } = useWorkspace();
+  const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [email, setEmail] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  function destination() {
+    const next = searchParams.get("next");
+    if (next && next.startsWith("/") && !next.startsWith("//")) return next;
+    return "/";
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -24,19 +37,51 @@ export function LoginForm() {
     setMessage(null);
     try {
       const supabase = createSupabaseBrowserClient();
-      const { error: signInError } = await supabase.auth.signInWithOtp({
+      if (mode === "sign-up") {
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            data: { display_name: name.trim() || undefined },
+          },
+        });
+        if (signUpError) {
+          setError(friendlyAuthError(signUpError));
+          return;
+        }
+        if (!data.session) {
+          setMessage("Account created. Confirm your email, then sign in.");
+          setMode("sign-in");
+          return;
+        }
+        updateOperator({
+          name: name.trim() || operator.name,
+          email: data.user?.email ?? email.trim(),
+          avatarUrl: operator.avatarUrl,
+        });
+        router.replace(destination());
+        router.refresh();
+        return;
+      }
+
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
         email: email.trim(),
-        options: {
-          emailRedirectTo: `${window.location.origin}/`,
-        },
+        password,
       });
       if (signInError) {
-        setError(signInError.message);
-      } else {
-        setMessage("Check your email for the sign-in link.");
+        setError(friendlyAuthError(signInError));
+        return;
       }
+      const display = String(data.user?.user_metadata?.display_name ?? "").trim();
+      updateOperator({
+        name: display || operator.name,
+        email: data.user?.email ?? email.trim(),
+        avatarUrl: operator.avatarUrl,
+      });
+      router.replace(destination());
+      router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign-in failed.");
+      setError(friendlyAuthError(err instanceof Error ? { message: err.message } : null));
     } finally {
       setPending(false);
     }
@@ -44,15 +89,53 @@ export function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <Button type="button" className="w-full" onClick={connectGoogle}>
-        {primaryAccount
-          ? `Continue as ${primaryAccount.emailAddress}`
-          : "Sign in with Google"}
-      </Button>
+      <div className="grid grid-cols-2 rounded-full border border-border bg-background p-0.5 text-sm">
+        <button
+          type="button"
+          className={
+            mode === "sign-in"
+              ? "rounded-full bg-accent px-3 py-1.5 font-medium text-white"
+              : "rounded-full px-3 py-1.5 text-muted"
+          }
+          onClick={() => {
+            setMode("sign-in");
+            setError(null);
+            setMessage(null);
+          }}
+        >
+          Sign in
+        </button>
+        <button
+          type="button"
+          className={
+            mode === "sign-up"
+              ? "rounded-full bg-accent px-3 py-1.5 font-medium text-white"
+              : "rounded-full px-3 py-1.5 text-muted"
+          }
+          onClick={() => {
+            setMode("sign-up");
+            setError(null);
+            setMessage(null);
+          }}
+        >
+          Create account
+        </button>
+      </div>
       {!configured ? (
         <p className="text-sm text-muted">
-          Magic-link email needs Supabase keys in .env.local. Google sign-in above is the live account.
+          Sign-in needs the Supabase URL and anon key in the environment.
         </p>
+      ) : null}
+      {mode === "sign-up" ? (
+        <div className="space-y-1.5">
+          <Label htmlFor="loginName">Display name</Label>
+          <Input
+            id="loginName"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoComplete="name"
+          />
+        </div>
       ) : null}
       <div className="space-y-1.5">
         <Label htmlFor="loginEmail">Email</Label>
@@ -65,6 +148,18 @@ export function LoginForm() {
           autoComplete="email"
         />
       </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="loginPassword">Password</Label>
+        <Input
+          id="loginPassword"
+          type="password"
+          required
+          minLength={6}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
+        />
+      </div>
       {error ? (
         <p className="text-sm text-[var(--pou-error)]" role="alert">
           {error}
@@ -75,8 +170,8 @@ export function LoginForm() {
           {message}
         </p>
       ) : null}
-      <Button type="submit" className="w-full" disabled={pending}>
-        {pending ? "Sending…" : "Send magic link"}
+      <Button type="submit" className="w-full" disabled={pending || !configured}>
+        {pending ? "Please wait…" : mode === "sign-up" ? "Create account" : "Sign in"}
       </Button>
     </form>
   );

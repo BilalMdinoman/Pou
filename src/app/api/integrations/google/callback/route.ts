@@ -97,6 +97,7 @@ export async function GET(request: Request) {
       displayName,
       emailAddress,
       accountId: supabaseAccountId,
+      avatarUrl: profile.picture?.trim() || undefined,
       syncStatus:
         syncStatus === "up_to_date" ? "idle" : "attention_required",
     };

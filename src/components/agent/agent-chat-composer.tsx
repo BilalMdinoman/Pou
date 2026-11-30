@@ -169,7 +169,7 @@ export function AgentChatComposer({
   }
 
   return (
-    <div className="relative z-20 shrink-0 px-3 pb-4 pt-2 sm:px-4">
+    <div className="relative z-20 min-w-0 shrink-0 overflow-x-hidden px-3 pb-4 pt-2 sm:px-4">
       {error ? (
         <p className="mb-2 text-center text-xs text-[var(--pou-error)]">{error}</p>
       ) : null}
@@ -191,7 +191,7 @@ export function AgentChatComposer({
       <form onSubmit={onSubmit} className="mx-auto max-w-3xl">
         <div
           className={cn(
-            "pou-composer-bar flex items-end gap-1.5 rounded-[1.35rem] border border-accent/15 bg-surface px-2 py-2 sm:gap-2 sm:px-3",
+            "pou-composer-bar flex min-w-0 items-end gap-1.5 rounded-[1.35rem] border border-accent/15 bg-surface px-2 py-2 sm:gap-2 sm:px-3",
             "shadow-[0_4px_24px_-4px_rgba(104,66,194,0.12)]",
             "focus-within:border-accent/35 focus-within:shadow-[0_6px_28px_-4px_rgba(104,66,194,0.18)]",
             recording && "border-[var(--pou-error)]/30 bg-[var(--pou-error)]/[0.03]",

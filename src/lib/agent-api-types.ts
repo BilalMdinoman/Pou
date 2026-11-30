@@ -56,7 +56,7 @@ export type AgentChatApiRequest = {
 export type AgentChatApiResponse =
   | { message: string; model: string }
   | { tool_calls: GroqToolCall[]; model: string }
-  | { error: string };
+  | { error: string; code?: "rate_limit" };
 
 export function isToolCallResponse(
   data: AgentChatApiResponse,

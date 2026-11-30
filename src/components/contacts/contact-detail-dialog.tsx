@@ -27,9 +27,11 @@ type Mode = "view" | "edit";
 
 export function ContactDetailDialog({
   contact,
+  fallbackPhotoUrl,
   onClose,
 }: {
   contact: Contact | null;
+  fallbackPhotoUrl?: string;
   onClose: () => void;
 }) {
   const { updateContact, deleteContact } = useWorkspaceData();
@@ -162,6 +164,7 @@ export function ContactDetailDialog({
               name={contact.fullName}
               email={contact.email}
               size="lg"
+              fallbackPhotoUrl={fallbackPhotoUrl}
               className="!mx-auto !h-20 !w-20 rounded-full ring-4 ring-surface shadow-md"
             />
             <h2 className="mt-3 text-xl font-semibold text-foreground">
